@@ -96,10 +96,9 @@ test +args:
 test-all:
     scripts/run_tests.sh
 
-# Run every JS workspace's tests (builds @hermes/ink first, as the TUI's check does)
+# Run every JS workspace's tests
 [group('test')]
 test-js:
-    pnpm --dir ui-tui run build:ink
     pnpm -r test
 
 # Run the plugin-catalog tests, the files scripts/ci/catalog_test_files.py selects
@@ -112,25 +111,6 @@ test-catalog:
 test-whatsapp-bridge:
     node --test scripts/whatsapp-bridge/*.test.mjs
 
-# Run the bootstrap installer's Rust unit tests (needs cargo and Tauri's system libraries)
-[group('test')]
-test-rust:
-    cargo test --lib --manifest-path apps/bootstrap-installer/src-tauri/Cargo.toml
-
-# Start the desktop app in development mode
-[group('dev')]
-desktop:
-    pnpm --dir apps/desktop run dev
-
-# Build the desktop app from source (apps/desktop/scripts/build.mjs), as its E2E suites run it
-[group('dev')]
-desktop-build:
-    pnpm --dir apps/desktop run build
-
-# Start the TUI in watch mode
-[group('dev')]
-tui:
-    pnpm --dir ui-tui run dev
 
 # Run a command against a throwaway HERMES_HOME (scripts/dev-sandbox.sh)
 [group('dev')]
@@ -179,11 +159,6 @@ docs-check-links:
 docs-lint-diagrams:
     scripts/hermes-python -m scripts.ci.python_packages ascii-guard==2.3.0 ruamel.yaml==0.18.17 -- -m ascii_guard.cli lint --exclude-code-blocks website/docs
 
-# Stage pinned bionic pm packages and their runtime libraries into a Termux payload
-[group('dev')]
-[positional-arguments]
-termux-payload payload +packages:
-    scripts/termux/stage_payload.sh "$@"
 
 # Sync model, MCP, and credential status for an installed OMA campaign
 [group('dev')]

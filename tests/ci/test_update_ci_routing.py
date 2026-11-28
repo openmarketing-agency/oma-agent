@@ -239,7 +239,6 @@ _CONSUMERS: dict[str, tuple[tuple[str, ...], ...]] = {
         ("tests-os", "install-update-e2e", "install-update"),
     ),
     "e2e": (("tests", "e2e"), ("tests-os", "e2e-windows")),
-    "e2e_desktop_update": (("e2e-desktop-update", "update"),),
 }
 
 
@@ -258,7 +257,7 @@ def _consumers_reached(run: dict, lane: str) -> dict[str, bool]:
     return reached
 
 
-_GATED = ("python", "desktop_updater", "e2e", "e2e_upgrade", "e2e_desktop_update")
+_GATED = ("python", "desktop_updater", "e2e", "e2e_upgrade")
 
 
 def test_replay_evaluator_follows_actions_semantics():
@@ -281,7 +280,7 @@ def test_every_set_lane_reaches_its_consumer_whatever_the_other_lanes_say(combo)
     lanes = {k: False for k in cc.classify(["README.md"])}
     lanes.update(zip(_GATED, combo))
     run = _ci_run(lanes)
-    for lane in ("desktop_updater", "e2e", "e2e_upgrade", "e2e_desktop_update"):
+    for lane in ("desktop_updater", "e2e", "e2e_upgrade"):
         reached = _consumers_reached(run, lane)
         if lanes[lane]:
             assert all(reached.values()), f"{lane}=true but not dispatched: {reached}"
@@ -292,15 +291,10 @@ def test_every_set_lane_reaches_its_consumer_whatever_the_other_lanes_say(combo)
 # One-file changes from the review's direct classifier run (acceptance/classifier.json),
 # and the suites each must dispatch on a pull request.
 _R15_CASES = {
-    "scripts/build/desktop.mjs": ("e2e_upgrade", "e2e_desktop_update"),
-    "scripts/build/web.mjs": ("e2e_upgrade", "e2e_desktop_update"),
-    "hermes_cli/_subprocess_compat.py": ("e2e_upgrade", "e2e_desktop_update"),
-    "hermes_cli/desktop_build_lock.py": ("e2e_upgrade", "e2e_desktop_update"),
-    "hermes_cli/memory_provider_migration.py": ("e2e_upgrade", "e2e_desktop_update"),
-    "hermes_cli/source_build.py": ("e2e_upgrade", "e2e_desktop_update"),
-    "hermes_cli/source_completion.py": ("e2e_upgrade", "e2e_desktop_update"),
-    "apps/desktop/electron/update-marker.ts": ("desktop_updater", "e2e_desktop_update"),
-    "apps/desktop/electron/handoff-result.ts": ("desktop_updater", "e2e_desktop_update"),
+    "hermes_cli/_subprocess_compat.py": ("e2e_upgrade",),
+    "hermes_cli/memory_provider_migration.py": ("e2e_upgrade",),
+    "hermes_cli/source_build.py": ("e2e_upgrade",),
+    "hermes_cli/source_completion.py": ("e2e_upgrade",),
 }
 
 
@@ -319,15 +313,9 @@ def test_update_owner_change_dispatches_its_suites_end_to_end(path, lanes):
 # Review R6 m11: update-path files whose suites the classifier left off. Some land in a sibling
 # PR of the update stack (update-marker-gate.ts), so the table routes paths, not files on disk.
 _R6_CASES = {
-    # The Desktop gate's marker reader: the hand-off script's contract (desktop_updater) and the
-    # Desktop update E2E that drives the gate.
-    "apps/desktop/electron/update-marker-gate.ts": ("desktop_updater", "e2e_desktop_update"),
-    # Stops the backend before a remote update: typecheck/vitest and the hand-off script tests.
-    "apps/desktop/electron/remote-lifecycle.ts": ("frontend", "desktop_updater"),
     # The Tauri updater's marker claim: cargo, the only CI that builds it (review CI3).
     "apps/bootstrap-installer/src-tauri/src/marker.rs": ("rust",),
-    # The launchers reach the launch repair: the Desktop update relaunches through them too.
-    "hermes_cli/_launchers.py": ("e2e_upgrade", "e2e_desktop_update"),
+    "hermes_cli/_launchers.py": ("e2e_upgrade",),
 }
 
 
@@ -346,11 +334,7 @@ def test_update_path_change_selects_every_suite_that_exercises_it(path, lanes):
 
 # Review CI2/CI3: update-path files the classifier sent to the wrong suites.
 _CI3_CASES = {
-    # /api/health `commit`: the Desktop compares it before attaching after an update.
-    "hermes_cli/web_routers/status.py": ("python", "e2e_desktop_update"),
-    # The SSH remote's marker judge/gate: typecheck/vitest and the marker contract's script tests.
-    "apps/desktop/electron/remote-update-marker-programs.ts": ("frontend", "desktop_updater"),
-    "apps/desktop/electron/remote-update-marker-programs.test.ts": ("frontend", "desktop_updater"),
+    "hermes_cli/web_routers/status.py": ("python",),
 }
 
 
@@ -382,9 +366,8 @@ def test_every_detect_output_a_lane_sets_is_consumed_by_some_job():
     """A lane output nothing reads is a lane that can never run anything."""
     ci = _yaml(".github/workflows/ci.yaml")
     text = json.dumps({k: v for k, v in ci["jobs"].items() if k != "detect"})
-    # python_prod's only reader is the deferred Desktop E2E job (`if: false`, see ci.yaml).
     unread = [k for k in ci["jobs"]["detect"]["outputs"]
-              if k not in ("event_name", "python_prod") and f"needs.detect.outputs.{k}" not in text]
+              if k != "event_name" and f"needs.detect.outputs.{k}" not in text]
     assert unread == []
 
 
@@ -394,7 +377,7 @@ def test_every_detect_output_a_lane_sets_is_consumed_by_some_job():
 _FIXTURE_LANE_JOBS: dict[str, tuple[str, ...]] = {
     "python": ("tests", "test"),  # pytest on Linux (marker.sh corpus included)
     "rust": ("rust-tests", "bootstrap-installer"),  # cargo test of the Tauri crate
-    "frontend": ("js-tests", "check"),  # apps/desktop `check` -> vitest --project electron
+
 }
 _CORPUS = "tests/fixtures/update_marker_corpus.json"
 _TEST_FILE = re.compile(r"(^tests/(?!ci/).*\.py$)|(_tests?\.rs$)|(\.test\.[cm]?[jt]sx?$)")
@@ -410,10 +393,7 @@ def _fixture_lanes_reached(fixture: str) -> dict[str, bool]:
 
 
 def test_marker_corpus_change_runs_every_language_that_reads_it():
-    """The corpus is A7 rule 7's single source of truth for four readers. Classified by
-    path alone it selected ``python`` only: cargo (marker_tests.rs), vitest
-    (update-marker-corpus.test.ts) and the PowerShell corpus test (desktop_updater on
-    the Windows lane) never ran on the PR that edited their expected answers."""
+    """The shared corpus reaches Python, Rust, and the Windows shell-script tests."""
     reached = _fixture_lanes_reached(_CORPUS)
     assert all(reached.values()), f"{_CORPUS}: a corpus consumer's lane never runs: {reached}"
 
@@ -485,7 +465,6 @@ def test_native_windows_lane_selects_the_replay_and_its_controls():
 # -- replay guard sensitivity: mutate data, not the replay implementation ------------------
 
 _REQUIRED_STEP_CASES = (
-    ("e2e_desktop_update", ".github/workflows/e2e-desktop-update.yml", "update", "Run the update suite under xvfb"),
     ("e2e_upgrade", ".github/workflows/tests.yml", "e2e-upgrade", "Run upgrade e2e tests"),
     ("e2e_upgrade", ".github/workflows/windows-install-update-e2e.yml", "install-update", "Run Windows install + update E2E"),
     ("desktop_updater", ".github/workflows/tests-os.yml", "os-tests", "Run ${{ matrix.marker }} tests"),
@@ -520,9 +499,7 @@ def test_replay_rejects_ineffective_required_step(monkeypatch, lane, rel, job, n
         step["run"] = "if false; then\n" + step["run"] + "\nfi\n"
     elif job == "os-tests":
         step["run"] = step["run"].replace('"${{ matrix.marker }}"', '"macos"')
-    elif job == "update":
-        for cell in workflow["jobs"][job]["strategy"]["matrix"]["include"]:
-            cell["specs"] = "e2e/update/absent.spec.ts"
+
     else:
         step["run"] = step["run"].replace("tests/e2e", "tests/absent-e2e")
     with pytest.raises(AssertionError):
@@ -544,7 +521,7 @@ def test_selection_receipt_does_not_require_the_native_jobs_venv(tmp_path):
 
 @_NATIVE_WINDOWS_TOO
 def test_replay_uses_executed_gate_output(monkeypatch):
-    path = "apps/desktop/electron/handoff-result.ts"
+    path = "scripts/desktop-update/windows.ps1"
     assert all(_consumers_reached(_ci_run(_real_classifier([path])), "desktop_updater").values())
     workflow = _mutated_yaml(monkeypatch, ".github/workflows/ci.yaml")
     gate = next(s for s in workflow["jobs"]["detect"]["steps"] if s.get("id") == "gate-lanes")
@@ -777,23 +754,12 @@ def _python_script_seeds(entries: tuple[str, ...]) -> set[str]:
 
 
 def test_build_scripts_the_update_runs_start_the_upgrade_suite():
-    reached = _js_closure(_python_script_seeds(cc._UPDATE_ENTRY_POINTS))
-    assert "scripts/build/web.mjs" in reached, "seed scan broke: source_build runs web.mjs"
-    unowned = sorted(f for f in reached if not cc.classify([f])["e2e_upgrade"])
-    assert unowned == []
-
-
-def test_desktop_build_scripts_start_the_desktop_update_suite():
-    """`hermes desktop --build-only` (the update's Desktop rebuild) runs
-    apps/desktop's `build` script, which steps through scripts/build/desktop.mjs."""
-    package = json.loads((_REPO / "apps/desktop/package.json").read_text(encoding="utf-8-sig"))
-    build = re.search(r"node\s+(\S+\.mjs)", package["scripts"]["build"])
-    assert build, package["scripts"]["build"]
-    seeds = {("apps/desktop/" + build.group(1)).replace("/./", "/")}
-    seeds |= _python_script_seeds(cc._DESKTOP_BUILD_ENTRY_POINTS)
+    seeds = _python_script_seeds(cc._UPDATE_ENTRY_POINTS)
+    # The Webapp update helper is dormant without its Desktop source workspace.
+    seeds.discard("apps/desktop/scripts/build-webapp.mjs")
     reached = _js_closure(seeds)
-    assert "scripts/build/desktop.mjs" in reached, "seed scan broke: the Desktop build runs desktop.mjs"
-    unowned = sorted(f for f in reached if not cc.classify([f])["e2e_desktop_update"])
+    assert "scripts/build/tui.mjs" in reached, "seed scan broke: source_build runs tui.mjs"
+    unowned = sorted(f for f in reached if not cc.classify([f])["e2e_upgrade"])
     assert unowned == []
 
 
@@ -832,23 +798,18 @@ def test_pull_requests_and_main_pushes_never_run_e2e(event_name):
     lanes = cc.classify([], run_e2e=True)  # every lane on, as a label or an update-path diff would
     run = _run_workflow(".github/workflows/ci.yaml", inputs={}, detect=_detect_outputs(lanes, event_name),
                         event_name=event_name)
-    for lane in ("e2e", "e2e_upgrade", "e2e_desktop_update"):
+    for lane in ("e2e", "e2e_upgrade"):
         assert not any(_consumers_reached(run, lane).values()), f"{event_name}: {lane} ran"
-    assert "e2e-desktop-core" not in run
     assert "tests" in run and "tests-os" in run  # the unit lanes still run
 
 
-def test_a_canary_e2e_run_reaches_every_e2e_suite():
-    """canary-e2e.yml calls ci.yaml from a workflow_run event, so only its release input opens E2E."""
-    call = _yaml(".github/workflows/canary-e2e.yml")["jobs"]["ci"]
-    ctx = {"needs": {"resolve": {"outputs": {"commit": "0" * 40}}}}
-    inputs = _inputs_for(".github/workflows/ci.yaml", {k: gha.render(v, ctx) for k, v in call["with"].items()})
+def test_strict_ci_call_reaches_every_retained_e2e_suite():
+    inputs = {"release": True, "commit": "0" * 40}
     run = _run_workflow(".github/workflows/ci.yaml", inputs=inputs,
-                        detect=_detect_outputs(cc.classify([]), "workflow_run", inputs), event_name="workflow_run")
-    for lane in ("e2e", "e2e_upgrade", "e2e_desktop_update"):
+                        detect=_detect_outputs(cc.classify([]), "workflow_call", inputs), event_name="workflow_call")
+    for lane in ("e2e", "e2e_upgrade"):
         reached = _consumers_reached(run, lane)
         assert reached and all(reached.values()), f"{lane}: {reached}"
-    assert "e2e-desktop-core" in run
 
 
 def test_windows_install_update_dispatch_alone_sets_strict():

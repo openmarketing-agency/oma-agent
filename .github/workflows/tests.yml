@@ -155,12 +155,7 @@ jobs:
 
       - name: Set up locked Python, Node and test dependencies
         # toolchain: all puts PM's locked Node in the runner's PM store, not
-        # only on PATH. The E2E sandboxes copy node from that store
-        # (tests/e2e/core/_pm_dependencies.py) and forbid lazy installs, and
-        # the dashboard's /api/pty resolves the TUI's node through PM only.
-        # A setup-node binary on PATH is invisible to PM, so every /api/pty
-        # chat refused to start. The locked Node also satisfies the
-        # boot-contract suite (backend-ready.ts needs Node >= 22.18).
+        # only on PATH. E2E sandboxes copy it from the store and forbid lazy installs.
         uses: ./.github/actions/setup-pm
         with:
           toolchain: all
@@ -170,12 +165,6 @@ jobs:
           test-environment: 'true'
           prune-python-cache: true
 
-      - name: Install Node deps and build the Ink TUI
-        # tests/e2e/core/terminal drives the real `hermes --tui` over a PTY;
-        # HERMES_E2E_REQUIRE_TUI=1 below turns a missing build into a failure.
-        uses: ./.github/actions/retry
-        with:
-          command: pnpm install --frozen-lockfile --filter "{./ui-tui}..." --ignore-scripts && pnpm --dir ui-tui run build
 
       - name: Install ripgrep (prebuilt binary)
         run: |

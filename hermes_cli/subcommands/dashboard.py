@@ -1,9 +1,7 @@
 """``hermes dashboard`` / ``hermes serve`` subcommand parsers.
 
-``dashboard`` is the browser web UI; ``serve`` is the same gateway, headless —
-what the desktop app and remote backends run. ``serve`` also skips the web UI
-build (``headless_backend=True``): pure JSON-RPC/WS clients never load the SPA.
-Both share one handler (``cmd_dashboard`` → ``start_server``).
+OMA ships the headless API only. The ``dashboard`` name is kept for existing
+VM launches and auth administration; ``serve`` is the explicit API entry point.
 """
 
 from __future__ import annotations
@@ -24,10 +22,7 @@ def _add_server_runtime_args(parser) -> None:
             "authentication — a public bind always requires an auth provider "
             "(password or OAuth). Bind 127.0.0.1 + tunnel to keep it local.")
     parser.add_argument(
-        "--skip-build", action="store_true",
-        help="Skip the web UI build step and serve the existing dist directly. "
-            "Useful for non-interactive contexts (Windows Scheduled Tasks, CI) "
-            "where pnpm may not be available. Pre-build with: pnpm --dir web run build")
+        "--skip-build", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument(
         "--isolated", action="store_true",
         help="When launched from a named profile, run a dedicated server scoped "
@@ -65,9 +60,7 @@ def build_serve_parser(
     """Build the standalone parser used by the lean ``serve`` dispatch path."""
     parser = argparse.ArgumentParser(
         prog="hermes serve",
-        description="Run the Hermes backend server - the JSON-RPC/WebSocket gateway the "
-            "desktop app and remote clients connect to. Headless: it never opens "
-            "a browser UI.",
+        description="Run the Hermes backend for API clients. No browser UI.",
         add_help=add_help, exit_on_error=exit_on_error)
     _configure_serve_parser(parser, cmd_dashboard=cmd_dashboard)
     return parser
@@ -82,29 +75,24 @@ def _cmd_dashboard_password(args):
 
 def build_dashboard_parser(
     subparsers, *, cmd_dashboard: Callable, cmd_dashboard_register: Callable) -> None:
-    """Attach ``dashboard`` (browser UI) and ``serve`` (headless backend the desktop spawns)."""
+    """Attach the headless API entry point and its legacy dashboard command."""
     dashboard_parser = subparsers.add_parser(
-        "dashboard", help="Start the web UI dashboard",
-        description="Launch the Hermes Agent web dashboard for managing config, API keys, and sessions",
+        "dashboard", help="Start or configure the OMA API server (legacy command name)",
+        description="Run the headless OMA API server. No Hermes browser dashboard is shipped.",
     )
     _add_server_runtime_args(dashboard_parser)
     dashboard_parser.add_argument(
-        "--no-open", action="store_true", help="Don't open browser automatically")
+        "--no-open", action="store_true", help=argparse.SUPPRESS)
     # Compat shim: desktop shells <= 0.15.x spawn `hermes dashboard --no-open --tui ...`;
     # `--tui` was removed (embedded chat always on). Accept + ignore so an old app with a
     # new CLI doesn't die on "unrecognized arguments". Drop once the app floor is > 0.16.0.
     dashboard_parser.add_argument("--tui", action="store_true", help=argparse.SUPPRESS)
-    dashboard_parser.set_defaults(func=cmd_dashboard)
+    dashboard_parser.set_defaults(func=cmd_dashboard, no_open=True, headless_backend=True)
 
-    # `serve`: same gateway as `dashboard`, never opens a browser. Exists so the desktop
-    # app / remote backends launch a backend WITHOUT invoking `dashboard` — independent
-    # surfaces that merely share this server.
     serve_parser = subparsers.add_parser(
         "serve",
-        help="Start the Hermes backend server (headless; powers the desktop app and remote backends)",
-        description="Run the Hermes backend server — the JSON-RPC/WebSocket gateway the "
-            "desktop app and remote clients connect to. Headless: it never opens "
-            "a browser UI.")
+        help="Start the headless Hermes API server",
+        description="Run the Hermes backend for API clients. No browser UI.")
     _configure_serve_parser(serve_parser, cmd_dashboard=cmd_dashboard)
 
     # `register` is nested so bare `hermes dashboard` keeps launching the server.

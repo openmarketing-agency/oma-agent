@@ -2001,8 +2001,8 @@ delegation:
 # Display
 # =============================================================================
 display:
-  # Default interactive interface. --cli / --tui override it; pipes stay on the CLI.
-  interface: tui
+  # The slim distribution uses the classic CLI for interactive chat.
+  interface: cli
 
   # Use compact banner mode (hides the ASCII-art banner, shows a single line).
   #   true:  Compact single-line banner (default)

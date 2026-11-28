@@ -31,7 +31,7 @@ def routed(monkeypatch):
                  "_pin_kanban_board_env", "_confirm_startup_expensive_model_override",
                  "_guard_noninteractive_user_config"):
         monkeypatch.setattr(m, name, lambda *a, **k: None)
-    monkeypatch.setattr(m, "_resolve_use_tui", lambda args: False)
+
     monkeypatch.setattr(m, "_has_any_provider_configured", lambda: True)
     import hermes_cli.free_tier_bootstrap as boot
     monkeypatch.setattr(boot, "run_bootstrap", lambda **k: None)
@@ -41,7 +41,8 @@ def routed(monkeypatch):
     return m, calls
 
 
-def test_interactive_chat_runs_main_hermes_cli(routed):
+def test_interactive_chat_runs_main_hermes_cli(routed, monkeypatch):
+    monkeypatch.setenv("HERMES_TUI", "1")  # old shell settings must not select Ink
     m, calls = routed
     m.cmd_chat(_args())
     assert "cli_main" in calls and "gateway" not in calls

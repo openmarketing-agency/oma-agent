@@ -472,7 +472,7 @@ async def _pty_channel_marker_state(
     return active_session_file, marker_preexisting, resume
 
 
-@router.websocket("/api/pty")
+
 async def pty_ws(ws: WebSocket) -> None:
     from hermes_cli.web_server_chat import PTY_REGISTRY, PtyBridge, PtyUnavailableError, _PTY_BRIDGE_AVAILABLE, _RESIZE_RE
     from pm.package import InstallError

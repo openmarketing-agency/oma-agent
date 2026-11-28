@@ -56,6 +56,7 @@ def _http_probe(
     path: str,
     *,
     deadline_s: float = 60.0,
+    token_file: str | None = None,
 ) -> tuple[int, str]:
     """Poll ``http://127.0.0.1:9119<path>`` from inside the container.
 
@@ -77,8 +78,12 @@ def _http_probe(
     Raises ``AssertionError`` on timeout.
     """
     py_program = f"""\
+from pathlib import Path
 import urllib.request, urllib.error
 req = urllib.request.Request("http://127.0.0.1:9119{path}")
+token_file = {token_file!r}
+if token_file:
+    req.add_header("X-Hermes-Session-Token", Path(token_file).read_text().strip())
 try:
     r = urllib.request.urlopen(req, timeout=5)
     print(r.status)
@@ -118,6 +123,32 @@ except urllib.error.HTTPError as h:
         f"Probe of {path} never returned HTTP within {deadline_s}s; "
         f"last error: {last_err}"
     )
+
+
+def test_headless_dashboard_preserves_vm_kanban_api(
+    built_image: str, container_name: str,
+) -> None:
+    """The legacy service keeps the VM's token-file API contract, but has no SPA."""
+    start_container(built_image, container_name, cmd="sleep 120")
+    launch = docker_exec_sh(
+        container_name,
+        'token="$HERMES_HOME/.oma-dashboard-token"; '
+        'umask 077; /opt/hermes/.venv/bin/python -c '
+        "'import secrets; print(secrets.token_urlsafe(32))' > \"$token\" && "
+        'HERMES_DASHBOARD_SESSION_TOKEN="file:$token" '
+        'hermes dashboard --host 0.0.0.0 --port 9119 --no-open > "$HERMES_HOME/api-smoke.log" 2>&1 &',
+    )
+    assert launch.returncode == 0, launch.stderr
+
+    boards = "/api/plugins/kanban/boards"
+    status, _ = _http_probe(container_name, boards)
+    assert status == 401
+    status, body = _http_probe(container_name, boards, token_file="/opt/data/.oma-dashboard-token")
+    assert status == 200, body
+    assert isinstance(json.loads(body)["boards"], list)
+    status, body = _http_probe(container_name, "/", token_file="/opt/data/.oma-dashboard-token")
+    assert status == 404, body
+    assert "__HERMES_SESSION_TOKEN__" not in body
 
 
 def test_dashboard_oauth_gate_engages_on_non_loopback_bind(

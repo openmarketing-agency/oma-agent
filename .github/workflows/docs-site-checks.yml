@@ -53,6 +53,6 @@ jobs:
 
       - name: Build Docusaurus
         # Build only the default (en) locale in CI — the full bilingual
-        # build runs in deploy-site.yml on push-to-main / release.
+        # OMA keeps docs validation but does not publish the upstream site.
         # Same pattern Docusaurus uses internally (build:fast --locale en).
         run: just docs-build
