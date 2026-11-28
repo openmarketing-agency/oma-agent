@@ -1,13 +1,4 @@
-"""Contract for the headless ``hermes serve`` backend command.
-
-``serve`` is what the desktop app and remote backends launch — the same gateway
-as ``dashboard`` (shared handler) but always headless, and decoupled in name so
-the desktop never invokes ``dashboard``. These tests pin that contract:
-
-- ``serve`` routes to the same handler as ``dashboard``;
-- ``serve`` is headless by default, ``dashboard`` is not;
-- both expose the identical server-runtime flag surface.
-"""
+"""The API server remains headless under both its CLI entry points."""
 
 from __future__ import annotations
 
@@ -40,8 +31,10 @@ def _parser() -> argparse.ArgumentParser:
 
 
 
-def test_serve_is_a_headless_backend_but_dashboard_is_not():
-    # `headless_backend` is the flag cmd_dashboard reads to skip the web UI
-    # build; only `serve` carries it.
-    assert getattr(_parser().parse_args(["serve"]), "headless_backend", False) is True
-    assert getattr(_parser().parse_args(["dashboard"]), "headless_backend", False) is False
+def test_serve_and_legacy_dashboard_both_launch_headless():
+    parser = _parser()
+    for command in ("serve", "dashboard"):
+        args = parser.parse_args([command, "--host", "0.0.0.0", "--no-open"])
+        assert args.func is _dash
+        assert args.headless_backend is True
+        assert args.no_open is True

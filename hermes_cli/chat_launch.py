@@ -1,12 +1,33 @@
-"""What a local chat launcher does around its client process: the command that runs this Hermes
-install, and the lines printed after the client exits. Public for plugins (plugin_api.json); the
-Ink launcher (``main_tui_launch.py``) uses the same functions.
-"""
+"""Local chat startup and the launcher helpers exposed to plugins."""
 
+import contextlib
 import os
 from pathlib import Path
 
 from agent.i18n import t
+
+
+def _bypass_chat_launch(args) -> bool:
+    """Run safe-mode/config-bypass turns through the gateway without client discovery."""
+    return bool(getattr(args, "safe_mode", False) or getattr(args, "ignore_user_config", False))
+
+
+def _pin_kanban_board_env() -> None:
+    """Keep in-process and shelled-out Kanban calls on the same board for this chat."""
+    if os.environ.get("HERMES_KANBAN_BOARD"):
+        return
+    with contextlib.suppress(Exception):
+        from hermes_cli.kanban_db import get_current_board
+
+        os.environ["HERMES_KANBAN_BOARD"] = get_current_board()
+
+
+def _sync_bundled_skills_quietly() -> None:
+    """Seed bundled skills without making them a startup dependency."""
+    with contextlib.suppress(Exception):
+        from tools.skills_sync import sync_skills
+
+        sync_skills(quiet=True)
 
 
 def hermes_command(args=()) -> list[str]:

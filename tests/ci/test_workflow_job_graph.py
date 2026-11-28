@@ -56,16 +56,26 @@ def test_jobs_only_read_declared_dependencies():
     assert not violations, "workflow job graph:\n" + "\n".join(violations)
 
 
-def test_no_workflow_runs_from_a_tag_push():
+def test_only_explicit_release_workflows_run_from_a_tag_push():
     violations = []
     for filename, workflow in _loaded().items():
         triggers = (workflow or {}).get("on") or {}
         if not isinstance(triggers, dict) or "push" not in triggers:
             continue
         push = triggers["push"]
-        # This nightly canary also gates releases with dedicated spend-capped keys.
-        if filename == "live-providers.yml" and push == {"tags": ["v*"]}:
+        if filename == "oma-docker-release.yml" and push == {"tags": ["v*"]}:
             continue
         if not isinstance(push, dict) or not ({"branches", "branches-ignore"} & set(push)) or {"tags", "tags-ignore"} & set(push):
             violations.append(filename)
     assert not violations, "tag-triggered workflows: " + ", ".join(violations)
+
+
+def test_local_workflow_calls_resolve_to_reusable_workflows():
+    workflows = _loaded()
+    for filename, workflow in workflows.items():
+        for job in workflow["jobs"].values():
+            uses = job.get("uses", "")
+            if uses.startswith("./.github/workflows/"):
+                target = uses.removeprefix("./.github/workflows/")
+                assert target in workflows, f"{filename}: missing {target}"
+                assert "workflow_call" in workflows[target]["on"], f"{target} is not reusable"

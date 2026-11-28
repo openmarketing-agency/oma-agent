@@ -202,16 +202,12 @@ _SHARED_FIXTURE_CONSUMERS: dict[str, tuple[str, ...]] = {
     "tests/fixtures/update_marker_corpus.json": (
         "tests/hermes_cli/test_update_marker_corpus.py",  # Python: update_lock
         "apps/bootstrap-installer/src-tauri/src/marker_tests.rs",  # Rust: cargo test
-        "apps/desktop/electron/update-marker-corpus.test.ts",  # Electron: vitest
         "tests/scripts/desktop_update/test_desktop_update_posix_marker_corpus.py",  # marker.sh
         "tests/scripts/desktop_update/test_desktop_update_windows_marker_corpus.py",  # marker.ps1
-        "apps/desktop/electron/remote-update-marker-programs.test.ts",  # SSH remote judge
-        "apps/desktop/electron/remote-lifecycle-v2-marker.test.ts",  # SSH relaunch/spawn gate
     ),
-    # Which halves a plugin folder ships: the gateway's and native Desktop's inspectors.
+    # Which halves a plugin folder ships: the gateway's inspector.
     "tests/fixtures/plugin_component_detection.json": (
         "tests/hermes_cli/test_plugins_cmd_inspect.py",  # Python: detect_components
-        "apps/desktop/electron/desktop-plugin-install.test.ts",  # Electron: detectPluginComponents
     ),
 }
 # What a fixture inherits from its consumers: the lanes that run them as tests.
@@ -411,6 +407,9 @@ _UPDATE_DEPENDENCIES = (
     "hermes_platform/resolver/core.py",
     "hermes_platform/resolver/git.py",  # macOS CLT git guard used by _subprocess_compat and source_check
     "agent/curator.py",
+    "agent/runtime_scope.py",  # source_completion scopes profile seeding
+    "hermes_cli/config_home.py",
+    "hermes_cli/oma_campaigns/",  # source_completion seeds the OMA starter records
     "plugins/memory/__init__.py",
     "agent/checkpoints/maintenance.py",
     "tools/skills_sync.py",
@@ -419,7 +418,6 @@ _UPDATE_DEPENDENCIES = (
     # The compilers source_build / the Desktop build run (freshness, node-deps,
     # tui, web, desktop and their shared frontend-common).
     "scripts/build/",
-    "apps/desktop/scripts/build-webapp.mjs",  # source_build's Webapp renderer build
     "hermes_cli/webapp.py",  # source_build rebuilds the Webapp bundle a home serves
     "gateway/webapp_listener.py",  # source_build reads which homes serve the Webapp
 )

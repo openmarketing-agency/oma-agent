@@ -92,6 +92,15 @@ jobs:
             'import json, os; from pathlib import Path; stamp = json.loads(Path("/opt/hermes/install-stamp.json").read_text()); marker = json.loads(Path("/etc/hermes/image-provenance.json").read_text()); assert stamp["commit"] == os.environ["EXPECTED_COMMIT"]; assert stamp["baseVersion"] == os.environ["EXPECTED_VERSION"]; assert marker["image"] == os.environ["EXPECTED_IMAGE"]; assert marker["version"] == os.environ["EXPECTED_VERSION"]; assert marker["revision"] == os.environ["EXPECTED_COMMIT"]; import run_agent; print("Release identity and agent import OK")'
           docker run --rm --network none "${IMAGE_NAME}:test" --version
 
+      - name: Check the slim image payload
+        run: |
+          docker run --rm --network none --user hermes --entrypoint /bin/sh "${IMAGE_NAME}:test" -ec '
+            test ! -e /opt/hermes/ui-tui
+            test -f /opt/hermes/node_modules/typescript/bin/tsc
+            test ! -e /opt/hermes/apps/desktop
+            test ! -e /opt/hermes/hermes_cli/web_dist
+          '
+
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@4907a6ddec9925e35a0a9e82d7399ccc52663121 # v4.1.0
         with:

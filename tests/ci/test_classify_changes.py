@@ -488,8 +488,8 @@ def test_run_e2e_label_turns_every_slow_lane_on_and_nothing_else(files):
         {k: v for k, v in unlabelled.items() if k not in SLOW_LANES}
 
 
-def test_every_slow_lane_path_matches_a_tracked_file():
-    """A renamed file silently stops starting its lane on pull requests.
+def test_every_retained_e2e_lane_path_matches_a_tracked_file():
+    """A renamed file silently stops starting a retained lane.
 
     Every prefix in the slow-lane tables must still match something in the
     tree, or the lane only ever runs on main. A package init listed above a routed
@@ -501,8 +501,8 @@ def test_every_slow_lane_path_matches_a_tracked_file():
     if tracked.returncode != 0:
         pytest.skip("not a git checkout")
     files = [_mod.original_path(f) for f in tracked.stdout.splitlines()]
-    tables = {**_mod._E2E_LANES, "docker": _mod._DOCKER_PATHS, "nix": _mod._NIX_LANE_PATHS,
-              "remote_backends": _mod._REMOTE_BACKEND_PATHS}
+    tables = {lane: _mod._E2E_LANES[lane] for lane in ("e2e", "e2e_upgrade")}
+    tables["remote_backends"] = _mod._REMOTE_BACKEND_PATHS
     dead = {
         (lane, prefix)
         for lane, prefixes in tables.items()
@@ -548,21 +548,7 @@ _UPDATE_PATH_FILES = (
     "scripts/desktop-update/windows.ps1",
     "scripts/desktop-update/posix.sh",
 )
-_DESKTOP_UPDATE_PATH_FILES = (
-    "apps/desktop/electron/main.ts",
-    "apps/desktop/electron/update-marker.ts",
-    "apps/desktop/electron/update-gate.ts",
-    "apps/desktop/electron/updater-process.ts",
-    "apps/desktop/electron/updater/checkout.ts",
-    "apps/desktop/electron/handoff-result.ts",
-    "apps/desktop/electron/desktop-installation.ts",
-    "apps/desktop/electron/backend-discovery.ts",
-    "apps/desktop/electron/local-gateway.ts",
-    "scripts/desktop-update/windows.ps1",
-    "scripts/desktop-update/posix.sh",
-    "hermes_cli/desktop_update_verify.py",
-    "hermes_cli/main_desktop.py",
-)
+
 
 
 @pytest.mark.parametrize("path", _UPDATE_PATH_FILES)
@@ -571,10 +557,7 @@ def test_every_update_path_file_starts_the_real_update_suite(path):
     assert classify([_mod.current_path(path)])["e2e_upgrade"], path
 
 
-@pytest.mark.parametrize("path", _DESKTOP_UPDATE_PATH_FILES)
-def test_every_desktop_update_path_file_starts_the_desktop_update_suite(path):
-    assert (_REPO / _mod.current_path(path)).is_file(), f"{path} is gone: update the classifier and this table"
-    assert classify([_mod.current_path(path)])["e2e_desktop_update"], path
+
 
 
 _REPO = Path(__file__).resolve().parents[2]
@@ -654,7 +637,7 @@ def _iter_if_expressions(job: object):
 _REAL_UPDATE_LANES = (
     ("ci.yaml", "tests", "tests.yml", "e2e_upgrade"),
     ("ci.yaml", "tests-os", "tests-os.yml", "e2e_upgrade"),
-    ("ci.yaml", "e2e-desktop-update", "e2e-desktop-update.yml", "e2e_desktop_update"),
+
     ("tests-os.yml", "install-update-e2e", "windows-install-update-e2e.yml", "e2e_upgrade"),
     # Not an update suite, but the same contract: the real SSH/Docker backend lane.
     ("ci.yaml", "remote-backends", "remote-backends.yml", "remote_backends"),

@@ -23,7 +23,7 @@ Use any model you want — [Nous Portal](https://portal.nousresearch.com), OpenR
 Using the OMA Agent fork? See [OMA Agent fork changes and configuration](OMA_FORK_CHANGES.md) for its profile defaults, tool and skill policies, playbooks, and privacy changes.
 
 <table>
-<tr><td><b>A real terminal interface</b></td><td>Full TUI with multiline editing, slash-command autocomplete, conversation history, interrupt-and-redirect, and streaming tool output.</td></tr>
+<tr><td><b>An interactive CLI</b></td><td>Multiline editing, slash-command autocomplete, conversation history, and streaming tool output.</td></tr>
 <tr><td><b>Lives where you do</b></td><td>Telegram, Discord, Slack, WhatsApp, Signal, and CLI — all from a single gateway process. Voice memo transcription, cross-platform conversation continuity.</td></tr>
 <tr><td><b>A closed learning loop</b></td><td>Agent-curated memory with periodic nudges. Autonomous skill creation after complex tasks. Skills self-improve during use. FTS5 session search with LLM summarization for cross-session recall. <a href="https://github.com/plastic-labs/honcho">Honcho</a> dialectic user modeling. Compatible with the <a href="https://agentskills.io">agentskills.io</a> open standard.</td></tr>
 <tr><td><b>Scheduled automations</b></td><td>Built-in cron scheduler with delivery to any platform. Daily reports, nightly backups, weekly audits — all in natural language, running unattended.</td></tr>
@@ -44,7 +44,7 @@ curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash
 
 ### Windows (native, PowerShell)
 
-> **Heads up:** Native Windows runs Hermes without WSL — CLI, gateway, TUI, and tools all work natively. If you'd rather use WSL2, the Linux/macOS one-liner above works there too. Found a bug? Please [file issues](https://github.com/NousResearch/hermes-agent/issues).
+> **Heads up:** Native Windows runs the CLI, gateway, and tools without WSL. If you'd rather use WSL2, the Linux/macOS installer works there too.
 
 Run this in PowerShell:
 
@@ -58,7 +58,7 @@ for Windows archive in Hermes' tool store. It does not replace your system Git.
 See [installation methods](https://hermes-agent.nousresearch.com/docs/getting-started/installation)
 for the separate MSIX/App Installer package and its update ownership.
 
-> **Android / Termux:** A signed APT repository is available for aarch64 devices, with a `stable` channel (tagged releases) and a prerelease `canary` channel. The package includes Python, Node.js, and the TUI. Use the [Termux guide](https://hermes-agent.nousresearch.com/docs/getting-started/termux), not the desktop/server installer script.
+
 >
 > **Windows:** Native Windows is fully supported — the PowerShell one-liner above installs everything. If you'd rather use WSL2, the Linux command works there too. Native Windows install lives under `%LOCALAPPDATA%\hermes`; WSL2 installs under `~/.hermes` as on Linux.
 
@@ -108,8 +108,13 @@ For more context, see the upstream Astral reports: [astral-sh/uv#13553](https://
 
 ## Getting Started
 
+This OMA Agent build ships the classic CLI, terminal UI, and Docker runtime.
+It does not include Electron Desktop, its browser Webapp, or the Hermes browser
+dashboard. `hermes serve` runs the headless API. Existing VM launches using
+`hermes dashboard --no-open` still run that API for OMA Console.
+
 ```bash
-hermes              # Interactive CLI — start a conversation
+hermes              # Interactive CLI
 hermes model        # Choose your LLM provider and model
 hermes tools        # Configure which tools are enabled
 hermes config set   # Set individual config values
