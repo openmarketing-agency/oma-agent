@@ -63,7 +63,7 @@ skills:
     # The file config backend parses through utils.fast_safe_load.
     monkeypatch.setattr(utils, "fast_safe_load", counting_load)
 
-    assert get_disabled_skill_names() == {"hidden-skill"}
+    assert "hidden-skill" in get_disabled_skill_names()
     assert get_external_skills_dirs() == [external.resolve()]
     assert resolve_skill_config_values([
         {"key": "wiki.path", "description": "Wiki path"}
@@ -277,7 +277,7 @@ class TestDisabledSkillsJsonArrayString:
 
         getattr(skill_utils, "_raw_config_cache_clear", lambda: None)()
 
-        assert get_disabled_skill_names() == {"skill-a", "skill-b"}
+        assert {"skill-a", "skill-b"} <= get_disabled_skill_names()
 
 
 

@@ -4,8 +4,7 @@ import os
 import shutil
 from pathlib import Path
 
-from hermes_constants import get_default_hermes_root
-from hermes_dir_acl import make_user_dir
+from hermes_constants import get_default_hermes_root, mkdir_under_hermes_home
 
 OMA_CAMPAIGN_SKILL = "oma-campaigns"
 OMA_BASE_TOOLSETS = ("file", "terminal", "web", "skills", "memory", "session_search", "browser")
@@ -45,7 +44,9 @@ def _ensure_directory(path: Path, *, create: bool, secure: bool, home: Path) -> 
             if not link.is_dir():
                 raise FileNotFoundError(f"Directory link is unavailable: {link}")
         if create:
-            make_user_dir(path, parents=True, exist_ok=True)
+            # The canonical boundary: a named home that a delete or rename moved after the
+            # caller's liveness check stays missing; default and custom homes are created as before.
+            mkdir_under_hermes_home(path)
         elif not path.is_dir():
             raise FileNotFoundError(f"Required directory does not exist: {path}")
         # The operator owns permissions beyond a link, including logs/curator.

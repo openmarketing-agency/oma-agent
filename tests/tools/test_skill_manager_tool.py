@@ -1553,3 +1553,28 @@ class TestLockedGuard:
         assert autonomous["success"] is False, autonomous
         assert "could not be verified" in autonomous["error"], autonomous
         assert foreground["success"] is True, foreground
+
+
+
+def test_index_desc_limit_sets_the_skill_manage_description_budget(tmp_path, monkeypatch):
+    """A profile that widens its index accepts descriptions up to that width, and the tool schema the
+    model reads states the same budget; the default keeps the static schema bytes."""
+    from agent.skill_utils import SKILL_PROMPT_DESC_LIMIT
+    from model_tools import get_tool_definitions
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    desc = "Use when pulling " + "historical market data and options chains for " * 6 + "a report."
+    wider_limit = len(desc)
+    content = f"---\nname: market-data\ndescription: {desc}\n---\n\nBody.\n"
+
+    def schema_desc():
+        return next(t["function"]["description"] for t in get_tool_definitions(["skills"], quiet_mode=True)
+                    if t["function"]["name"] == "skill_manage")
+
+    refused = json.loads(skill_manage(action="create", name="market-data", content=content))
+    assert refused["success"] is False and f"{SKILL_PROMPT_DESC_LIMIT}-char" in refused["error"]
+    assert f"max {SKILL_PROMPT_DESC_LIMIT} chars" in schema_desc()
+
+    (tmp_path / "config.yaml").write_text(f"skills:\n  index_desc_limit: {wider_limit}\n", encoding="utf-8")
+    created = json.loads(skill_manage(action="create", name="market-data", content=content))
+    assert created["success"] is True, created
+    assert f"max {wider_limit} chars" in schema_desc()

@@ -8,7 +8,6 @@ git archive 3b63f7b0a4c). Keys go in as the A/B harness types them: the text, th
 import contextlib
 import json
 from http.server import ThreadingHTTPServer
-import os
 from pathlib import Path
 import shlex
 import signal
@@ -24,6 +23,7 @@ import pytest
 
 from tests.gateway.fixtures.local_recovery_probe import Model
 from tests.gateway.test_normal_runtime_boot import control
+from tests.fixtures.child_env import hermes_child_env
 
 
 @contextlib.contextmanager
@@ -43,7 +43,7 @@ def classic_session(tmp_path):
         "model": {"provider": "custom", "default": "view-model", "base_url": url},
         "auxiliary": {"title_generation": {"enabled": False}},
     }))
-    env = {k: os.environ[k] for k in ("PATH", "LANG", "TZ") if k in os.environ}
+    env = hermes_child_env(("PATH", "LANG", "TZ"))
     env.update(HOME=str(user), USERPROFILE=str(user), HERMES_HOME=str(home), PYTHONPATH=str(root),
                PYTHONUNBUFFERED="1", OPENAI_API_KEY="loopback-only", OPENAI_BASE_URL=url)
     tmux_name = "hermes-cli-cmds-" + uuid.uuid4().hex
