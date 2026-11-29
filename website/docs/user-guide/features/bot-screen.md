@@ -98,32 +98,12 @@ reverse proxy's access log may record an already-spent ticket.
   for small instances: 4 GB runs the desktop, 8 GB is where a takeover with a
   browser is comfortable.
 
-### Baking the packages into a container image
+### Bot Screen packages in custom deployments
 
-An image for a hosted or unprivileged deployment cannot install anything at run
-time, so the packages have to be built in. CI publishes two variants of every
-version: the unsuffixed tags (`:latest`, `:v*`) without them, and the
-**`-desktop` tags** (`:latest-desktop`, `:v*-desktop`) with them. A hosted
-deployment (Fly Machines, Azure container instances) gets Bot Screen by pulling
-the suffixed tag; a build argument could not reach it anyway, since it never
-runs a build. Nothing in the provisioner selects `-desktop` yet, so a hosted
-instance still comes up slim; pulling the suffixed tag yourself works today.
-
-Build your own only if you want the packages in a custom image. The official
-`Dockerfile` has an opt-in build argument, off by default so a plain
-`docker build .` stays lean:
-
-```bash
-docker build --build-arg HERMES_BOT_DESKTOP=1 -t hermes-agent:screen .
-```
-
-It adds TigerVNC, the Xfce components and the distro `chromium` (the sandbox
-fallback described under [Browser
-sessions](#browser-sessions-that-survive-the-handoff)) — the apt layer measured
-~930 MB on Debian 13. It adds no second Playwright browser: every image, slim
-or `-desktop`, already carries PM's pinned full Chromium, which can open a
-window. Nothing starts at boot; an image built this way costs no memory until a
-screen is started.
+This checkout does not build a standalone agent image. For a custom deployment
+that cannot install packages at runtime, provide the Bot Screen dependencies
+listed above when assembling that environment. For the optional Docker terminal
+backend, see [the desktop sandbox image](#the-sandbox-image) below.
 
 ## Using it
 
