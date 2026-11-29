@@ -11,7 +11,7 @@ interfaces, not proof that every distribution passed native acceptance.
 |---|---|---|
 | Dependency providers | Prepare tools, Python environments, JavaScript dependencies, and native bindings | PM (`pm.build_environment`), `scripts/build/node-deps.mjs`, Nix, and Termux |
 | Product builders | Compile icons/TUI/web/desktop UI or assemble a runnable agent from prepared inputs | `scripts/generate_icons.py` and `scripts/build/` |
-| Distribution adapters | Select products and package them for their target | `scripts/bundles/`, `Dockerfile`, `nix/`, and `scripts/termux/` |
+| Distribution adapters | Select products and package them for their target | `scripts/bundles/`, `nix/`, and `scripts/termux/` |
 
 Providers retain their package managers and locks. Product builders do not
 install missing dependencies or download inputs. The Node dependency provider
@@ -184,7 +184,7 @@ The CLI contracts are in `scripts/bundles/desktop.py`,
 `AgentInputs` supplies explicit paths and a placement mode:
 
 - `contained` keeps runtime inputs inside the native payload.
-- `fixed` retains the Docker or Termux installation prefix.
+- `fixed` retains the installation prefix, as used by Termux.
 - `references` keeps installed code and dependencies in separate Nix store paths.
 
 The assembler derives console commands from `[project.scripts]`. It copies
@@ -214,15 +214,15 @@ PM dependencies come from `pm/pyproject.toml` and `pm/uv.lock`, not the
 application dependency graph. The application environment and `pm-runtime`
 are separate inputs to agent assembly.
 
-Native and Docker preparation use `pm.runtime_stage.stage_runtime`. Termux
-uses that function with its offline wheelhouse. Nix uses the independent
+Native preparation uses `pm.runtime_stage.stage_runtime`. Termux uses that
+function with its offline wheelhouse. Nix uses the independent
 `nix/pm-runtime.nix` derivation. Native sealing records the payload interpreter
 and PM-only site directory in `pm-runtime.json`.
 
 Resident PM workers run the declared interpreter with `-I -S -B`. They add
 only the declared PM dependency directory before the worker script. They do
 not borrow application dependencies or add PM packages to the caller's
-interpreter. Docker and Nix stamps point to their declared PM runtime.
+interpreter. Nix stamps point to their declared PM runtime.
 These contracts live in `pm/runtime.py:55–88,171–182` and
 `scripts/bundles/payload.py:58–90`.
 
@@ -239,7 +239,6 @@ admission, generation selection, and transaction state. Both paths use
 |---|---|---|
 | Desktop bundled/Store | Icons, TUI, web, Webapp, agent, desktop UI | Products: `apps/desktop/build/products/`. Agent: `apps/desktop/build/agent-payload/`. UI: `apps/desktop/dist/`. Packages: `apps/desktop/release/` |
 | Desktop light | Icons and desktop UI | `apps/desktop/dist/` and `apps/desktop/release/`, without an agent payload |
-| Docker | Icons, TUI, web, agent | Agent at `/opt/hermes`, dependencies at `.venv`, PM at `pm-runtime`, generated commands at `libexec` |
 | Nix TUI | TUI | `$out/lib/hermes-tui/{dist/entry.js,package.json}` |
 | Nix web | Web | `$out/index.html` and assets |
 | Nix agent | Agent with TUI/web references | `$out/bin`, `$out/share/hermes-agent`, `$out/ui-tui`, `manifest.json`, and `command-map.json` |
@@ -256,17 +255,6 @@ The `tools` store ships a user install's pinned PM tools, except Chromium on
 macOS: the browser tool installs it into the writable store on first use. It is left out
 because Squirrel.Mac before Electron 44.7 cannot download an update ZIP of 1 GiB
 or more, and v0.22.0 ships Electron 40.
-
-Docker keeps its existing TUI product at `/opt/hermes/ui-tui` and web output
-at `/opt/hermes/hermes_cli/web_dist`. The assembler also plants its shared TUI
-asset layout beneath `hermes_cli/tui_dist`. Venv command symlinks preserve the
-paths used by s6 and the privilege-drop shim.
-
-The Docker frontend stage owns pnpm workspace dependencies and compilation. The
-runtime stage copies only the frontend products and the locked TypeScript package for
-runtime linting. Node/npm and Photon's separately installed sidecar dependencies
-remain runtime inputs. Python dependency preparation precedes the application
-source copy. Actual cache-hit and layer-size claims require build evidence.
 
 Nix retains `fetchPnpmDeps`, uv2nix, platform overrides, and store references.
 Its builders run during derivation builds, not evaluation. Per-product source
@@ -345,7 +333,6 @@ consumers. They are not interchangeable cleanup targets.
   (without the application) under the job workdir; desktop's wheel cache is
   `CACHE/python/build`. That environment does not enter the shipped runtime.
 - Frontend `node_modules` is a provider input, not a frontend product.
-  Docker's runtime TypeScript and Photon selections are separate exceptions.
 
 The native cache behavior is in `scripts/bundles/native.py`.
 Removing all caches from a payload can break offline environment reconstruction.
@@ -429,11 +416,9 @@ Focused helper tests cannot establish all of these requirements:
 - Native Electron bindings and final signed launchers on each target.
 - PM isolation after native payload relocation.
 - Retained-cache offline reconstruction of a mutable application environment.
-- Docker non-root CLI/TUI/web/browser behavior and every image layer's contents.
 - Actual Nix package execution through reference-based wrappers.
 - Fresh network-disabled Termux package installation and Android device behavior.
 
 Use the existing acceptance checks in `tests/install/BUNDLED_UPDATES.md`,
-`tests/docker/`, Nix checks, and `scripts/termux/check_deb.sh` plus
-`validate_installed.py`. Container acceptance does not substitute for Android
-device acceptance. No build-pass claim follows from this document.
+the Nix checks, and `scripts/termux/check_deb.sh` plus `validate_installed.py`.
+Termux packaging checks do not substitute for Android device acceptance.
